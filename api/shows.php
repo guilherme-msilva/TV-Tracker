@@ -161,10 +161,39 @@ if ($path === '/stats' && $method === 'GET') {
     ]);
 }
 
+// GET /episodes/upcoming (next unwatched episode for each show the user is watching)
+if ($path === '/episodes/upcoming' && $method === 'GET') {
+    $stmt = $pdo->prepare(
+        'SELECT e.id AS episode_id, e.season_number, e.episode_number, e.name AS episode_name,
+                e.air_date, e.runtime,
+                s.id AS show_id, s.title, s.original_title, s.poster_path, s.show_status
+         FROM user_shows us
+         INNER JOIN shows s ON s.id = us.show_id
+         INNER JOIN episodes e ON e.show_id = s.id AND e.season_number > 0
+         LEFT JOIN user_episodes ue ON ue.episode_id = e.id AND ue.user_id = us.user_id
+         WHERE us.user_id = ?
+           AND us.watch_status = "Assistindo"
+           AND ue.episode_id IS NULL
+           AND e.id = (
+               SELECT e2.id FROM episodes e2
+               LEFT JOIN user_episodes ue2 ON ue2.episode_id = e2.id AND ue2.user_id = us.user_id
+               WHERE e2.show_id = s.id AND e2.season_number > 0 AND ue2.episode_id IS NULL
+               ORDER BY (e2.air_date IS NULL) ASC, e2.air_date ASC, e2.season_number ASC, e2.episode_number ASC
+               LIMIT 1
+           )
+         ORDER BY (e.air_date IS NULL) ASC, e.air_date ASC, s.title ASC
+         LIMIT 20'
+    );
+    $stmt->execute([$user['id']]);
+    json_response(['episodes' => $stmt->fetchAll()]);
+}
+
 // GET /shows
 if ($path === '/shows' && $method === 'GET') {
     $status = trim((string)($_GET['watch_status'] ?? ''));
+    $showStatus = trim((string)($_GET['show_status'] ?? ''));
     $search = trim((string)($_GET['q'] ?? ''));
+    $sort = trim((string)($_GET['sort'] ?? 'recent'));
 
     $sql = 'SELECT s.*,
                    us.watch_status, us.ending_rating, us.score, us.notes,
@@ -185,12 +214,24 @@ if ($path === '/shows' && $method === 'GET') {
         $sql .= ' AND us.watch_status = ?';
         $params[] = $status;
     }
+    if ($showStatus !== '' && $showStatus !== 'Todos') {
+        $sql .= ' AND s.show_status = ?';
+        $params[] = $showStatus;
+    }
     if ($search !== '') {
         $sql .= ' AND (s.title LIKE ? OR s.original_title LIKE ?)';
         $params[] = '%' . $search . '%';
         $params[] = '%' . $search . '%';
     }
-    $sql .= ' ORDER BY (last_watched_at IS NULL) ASC, last_watched_at DESC, s.title ASC';
+
+    $orderBy = match ($sort) {
+        'title_asc' => 's.title ASC',
+        'title_desc' => 's.title DESC',
+        'air_date_desc' => '(s.first_air_date IS NULL) ASC, s.first_air_date DESC, s.title ASC',
+        'air_date_asc' => '(s.first_air_date IS NULL) ASC, s.first_air_date ASC, s.title ASC',
+        default => '(last_watched_at IS NULL) ASC, last_watched_at DESC, s.title ASC',
+    };
+    $sql .= ' ORDER BY ' . $orderBy;
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);

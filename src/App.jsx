@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Calendar,
+  Check,
   CheckCheck,
   CheckSquare,
   FileSpreadsheet,
@@ -20,7 +22,7 @@ import SettingsModal from './components/SettingsModal';
 import ShowCard from './components/ShowCard';
 import ShowDetailModal from './components/ShowDetailModal';
 import { apiFetch } from './lib/api';
-import { WATCH_STATUSES } from './lib/constants';
+import { WATCH_STATUSES, displayTitle, tmdbPoster } from './lib/constants';
 
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
@@ -38,9 +40,12 @@ export default function App() {
   }, [titleLang]);
 
   const [shows, setShows] = useState([]);
+  const [upcoming, setUpcoming] = useState([]);
   const [stats, setStats] = useState({ total: 0, watching: 0, completed: 0, watched_episodes: 0 });
   const [loadingShows, setLoadingShows] = useState(false);
   const [filterStatus, setFilterStatus] = useState('Todas');
+  const [filterShowStatus, setFilterShowStatus] = useState('Todos');
+  const [sortBy, setSortBy] = useState('recent');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedShowId, setSelectedShowId] = useState(null);
@@ -129,20 +134,33 @@ export default function App() {
     try {
       const params = new URLSearchParams();
       if (filterStatus !== 'Todas') params.set('watch_status', filterStatus);
+      if (filterShowStatus !== 'Todos') params.set('show_status', filterShowStatus);
+      if (sortBy) params.set('sort', sortBy);
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
 
-      const [showsRes, statsRes] = await Promise.all([
+      const [showsRes, statsRes, upcomingRes] = await Promise.all([
         apiFetch(`/shows?${params.toString()}`),
         apiFetch('/stats'),
+        apiFetch('/episodes/upcoming'),
       ]);
       setShows(showsRes.shows || []);
       setStats(statsRes);
+      setUpcoming(upcomingRes.episodes || []);
     } catch {
       // handled silently on quick filter changes
     } finally {
       setLoadingShows(false);
     }
-  }, [user, filterStatus, searchQuery]);
+  }, [user, filterStatus, filterShowStatus, sortBy, searchQuery]);
+
+  const handleQuickMarkEpisode = async (epId) => {
+    try {
+      await apiFetch(`/episodes/${epId}/toggle`, { method: 'POST' });
+      loadLibrary();
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     loadLibrary();
@@ -280,6 +298,71 @@ export default function App() {
           );
         })()}
 
+        {/* Upcoming Episodes */}
+        {!searchQuery.trim() && filterStatus === 'Todas' && upcoming.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-cyan-400" />
+                <h2 className="text-base sm:text-lg font-bold tracking-tight">
+                  Próximos Episódios
+                </h2>
+              </div>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Por data crescente
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {upcoming.slice(0, 6).map((ep) => {
+                const poster = tmdbPoster(ep.poster_path, 'w154');
+                return (
+                  <div
+                    key={`up-${ep.episode_id}`}
+                    className="flex items-center gap-3 p-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#141422] hover:border-violet-500/40 transition"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedShowId(ep.show_id)}
+                      className="flex items-center gap-3 flex-1 min-w-0 text-left"
+                    >
+                      {poster ? (
+                        <img
+                          src={poster}
+                          alt=""
+                          className="w-10 h-14 rounded-lg object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-14 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold truncate">
+                          {displayTitle(ep, titleLang)}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          T{String(ep.season_number).padStart(2, '0')}E
+                          {String(ep.episode_number).padStart(2, '0')}
+                          {ep.episode_name ? ` • ${ep.episode_name}` : ''}
+                        </p>
+                        <p className="text-[11px] text-cyan-600 dark:text-cyan-400 font-medium mt-0.5">
+                          {ep.air_date || 'Data não informada'}
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickMarkEpisode(ep.episode_id)}
+                      title="Marcar episódio como assistido"
+                      className="p-2 rounded-full border border-slate-200 dark:border-white/15 hover:bg-emerald-500 hover:border-emerald-500 hover:text-white transition shrink-0"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Search & Filter pills */}
         <section className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
           <div className="flex gap-2 overflow-x-auto pb-1">
@@ -326,6 +409,40 @@ export default function App() {
               />
             </div>
           </div>
+        </section>
+
+        {/* Subfilters (show status) & Sort */}
+        <section className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['Todos', 'Em Exibição', 'Finalizada', 'Cancelada', 'Em Produção'].map((st) => {
+              const active = filterShowStatus === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setFilterShowStatus(st)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-medium border transition ${
+                    active
+                      ? 'bg-cyan-600 text-white border-cyan-600'
+                      : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {st}
+                </button>
+              );
+            })}
+          </div>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141422] px-3 py-1.5 text-xs outline-none focus:ring-2 focus:ring-violet-500"
+          >
+            <option value="recent">Ordenar: Últimas assistidas</option>
+            <option value="title_asc">Ordenar: Nome (A–Z)</option>
+            <option value="title_desc">Ordenar: Nome (Z–A)</option>
+            <option value="air_date_desc">Ordenar: Lançamento (mais recente)</option>
+            <option value="air_date_asc">Ordenar: Lançamento (mais antigo)</option>
+          </select>
         </section>
 
         {/* Bulk action bar */}
