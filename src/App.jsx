@@ -28,6 +28,11 @@ export default function App() {
     const saved = localStorage.getItem('theme');
     return saved ? saved === 'dark' : true;
   });
+  const [titleLang, setTitleLang] = useState(() => localStorage.getItem('titleLang') || 'pt');
+
+  useEffect(() => {
+    localStorage.setItem('titleLang', titleLang);
+  }, [titleLang]);
 
   const [shows, setShows] = useState([]);
   const [stats, setStats] = useState({ total: 0, watching: 0, completed: 0, watched_episodes: 0 });
@@ -253,7 +258,12 @@ export default function App() {
         ) : (
           <section className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
             {shows.map((s) => (
-              <ShowCard key={s.id} show={s} onClick={(item) => setSelectedShowId(item.id)} />
+              <ShowCard
+                key={s.id}
+                show={s}
+                titleLang={titleLang}
+                onClick={(item) => setSelectedShowId(item.id)}
+              />
             ))}
           </section>
         )}
@@ -263,6 +273,7 @@ export default function App() {
       {selectedShowId && (
         <ShowDetailModal
           showId={selectedShowId}
+          titleLang={titleLang}
           onClose={() => setSelectedShowId(null)}
           onUpdated={loadLibrary}
         />
@@ -274,7 +285,12 @@ export default function App() {
         <ImportModal onClose={() => setShowImport(false)} onImported={loadLibrary} />
       )}
       {showSettings && (
-        <SettingsModal user={user} onClose={() => setShowSettings(false)} />
+        <SettingsModal
+          user={user}
+          titleLang={titleLang}
+          onChangeTitleLang={setTitleLang}
+          onClose={() => setShowSettings(false)}
+        />
       )}
     </div>
   );

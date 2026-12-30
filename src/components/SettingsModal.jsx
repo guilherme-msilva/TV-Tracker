@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Fingerprint, KeyRound, Loader2, Shield, Trash2, Users, X } from 'lucide-react';
 import { apiFetch, isWebAuthnSupported, registerPasskey } from '../lib/api';
 
-export default function SettingsModal({ user, onClose }) {
+export default function SettingsModal({ user, titleLang, onChangeTitleLang, onClose }) {
   const [credentials, setCredentials] = useState([]);
   const [deviceName, setDeviceName] = useState('iPhone / Face ID');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
@@ -118,6 +118,45 @@ export default function SettingsModal({ user, onClose }) {
               {error}
             </div>
           )}
+
+          {/* Display preferences */}
+          <section className="space-y-2.5">
+            <h3 className="font-semibold">Preferências de exibição</h3>
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02]">
+              <div>
+                <p className="text-sm font-medium">Idioma dos títulos das séries</p>
+                <p className="text-xs text-slate-500">
+                  Escolha entre o nome em português ou o título original.
+                </p>
+              </div>
+              <div className="flex rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onChangeTitleLang('pt')}
+                  className={`px-3 py-1.5 text-xs font-semibold transition ${
+                    titleLang === 'pt'
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-white dark:bg-[#19192b] text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Português
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeTitleLang('original')}
+                  className={`px-3 py-1.5 text-xs font-semibold transition ${
+                    titleLang === 'original'
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-white dark:bg-[#19192b] text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Original
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <hr className="border-slate-200 dark:border-white/10" />
 
           {/* Face ID / Passkey */}
           <section className="space-y-3">

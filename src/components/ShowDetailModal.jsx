@@ -13,12 +13,13 @@ import {
   ENDING_RATINGS,
   SHOW_STATUS_STYLES,
   WATCH_STATUSES,
+  displayTitle,
   imdbUrl,
   tmdbBackdrop,
   tmdbPoster,
 } from '../lib/constants';
 
-export default function ShowDetailModal({ showId, onClose, onUpdated }) {
+export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onUpdated }) {
   const [show, setShow] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -210,7 +211,9 @@ export default function ShowDetailModal({ showId, onClose, onUpdated }) {
                       </span>
                     )}
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">{show.title}</h2>
+                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                    {displayTitle(show, titleLang)}
+                  </h2>
                   {show.overview && (
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-4">
                       {show.overview}

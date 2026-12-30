@@ -53,3 +53,11 @@ export function imdbUrl(imdbId) {
   if (!imdbId) return null;
   return `https://www.imdb.com/title/${imdbId}/`;
 }
+
+export function displayTitle(show, titleLang = 'pt') {
+  if (!show) return '';
+  if (titleLang === 'original') {
+    return show.original_title || show.title || '';
+  }
+  return show.title || show.original_title || '';
+}

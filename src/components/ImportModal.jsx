@@ -119,15 +119,22 @@ export default function ImportModal({ onClose, onImported }) {
       done++;
       setProgress(`Importando ${done}/${toImport.length}: ${r.title}`);
       try {
-        await apiFetch('/shows', {
+        const res = await apiFetch('/shows', {
           method: 'POST',
           body: JSON.stringify({
             tmdb_id: r.selectedTmdbId,
             watch_status: r.watch_status,
             ending_rating: r.ending_rating,
+            skip_existing: true,
           }),
         });
-        setRows((prev) => prev.map((item, idx) => (idx === i ? { ...item, status: 'imported' } : item)));
+        setRows((prev) =>
+          prev.map((item, idx) =>
+            idx === i
+              ? { ...item, status: res?.skipped ? 'skipped' : 'imported', errorMsg: res?.skipped ? 'Já está na sua lista (ignorada)' : '' }
+              : item
+          )
+        );
       } catch (err) {
         setRows((prev) =>
           prev.map((item, idx) => (idx === i ? { ...item, status: 'error', errorMsg: err.message } : item))

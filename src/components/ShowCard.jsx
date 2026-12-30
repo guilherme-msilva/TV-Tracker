@@ -4,11 +4,13 @@ import {
   ENDING_RATING_STYLES,
   SHOW_STATUS_STYLES,
   WATCH_STATUS_STYLES,
+  displayTitle,
   tmdbPoster,
 } from '../lib/constants';
 
-export default function ShowCard({ show, onClick }) {
+export default function ShowCard({ show, titleLang = 'pt', onClick }) {
   const poster = tmdbPoster(show.poster_path, 'w342');
+  const title = displayTitle(show, titleLang);
   const totalEp = Number(show.synced_episodes || show.total_episodes || 0);
   const watchedEp = Number(show.watched_episodes || 0);
   const pct = totalEp > 0 ? Math.min(100, Math.round((watchedEp / totalEp) * 100)) : 0;
@@ -55,7 +57,7 @@ export default function ShowCard({ show, onClick }) {
         {/* Bottom overlay title + progress */}
         <div className="absolute bottom-0 inset-x-0 p-3">
           <h3 className="text-sm font-semibold text-white line-clamp-2 leading-tight">
-            {show.title}
+            {title}
           </h3>
           {totalEp > 0 && (
             <div className="mt-2">

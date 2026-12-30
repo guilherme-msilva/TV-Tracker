@@ -219,6 +219,15 @@ if ($path === '/shows' && $method === 'POST') {
 
     $show = sync_show_from_tmdb($tmdbId);
 
+    // Optional: skip if already in user's list (used by Excel importer)
+    if (!empty($body['skip_existing'])) {
+        $chk = $pdo->prepare('SELECT 1 FROM user_shows WHERE user_id = ? AND show_id = ?');
+        $chk->execute([$user['id'], $show['id']]);
+        if ($chk->fetch()) {
+            json_response(['show' => $show, 'ok' => true, 'skipped' => true], 200);
+        }
+    }
+
     $stmt = $pdo->prepare(
         'INSERT INTO user_shows (user_id, show_id, watch_status, ending_rating, score, notes)
          VALUES (?, ?, ?, ?, ?, ?)
