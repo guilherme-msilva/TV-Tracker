@@ -1,0 +1,281 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  FileSpreadsheet,
+  Loader2,
+  LogOut,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+  Tv,
+} from 'lucide-react';
+import AuthScreen from './components/AuthScreen';
+import ImportModal from './components/ImportModal';
+import SearchModal from './components/SearchModal';
+import SettingsModal from './components/SettingsModal';
+import ShowCard from './components/ShowCard';
+import ShowDetailModal from './components/ShowDetailModal';
+import { apiFetch } from './lib/api';
+import { WATCH_STATUSES } from './lib/constants';
+
+export default function App() {
+  const [authLoading, setAuthLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  const [allowRegistration, setAllowRegistration] = useState(true);
+
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('theme');
+    return saved ? saved === 'dark' : true;
+  });
+
+  const [shows, setShows] = useState([]);
+  const [stats, setStats] = useState({ total: 0, watching: 0, completed: 0, watched_episodes: 0 });
+  const [loadingShows, setLoadingShows] = useState(false);
+  const [filterStatus, setFilterStatus] = useState('Todas');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [selectedShowId, setSelectedShowId] = useState(null);
+  const [showSearch, setShowSearch] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (dark) {
+      root.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      root.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  }, [dark]);
+
+  useEffect(() => {
+    apiFetch('/auth/me')
+      .then((data) => {
+        setUser(data.user || null);
+        setAllowRegistration(!!data.allow_registration);
+      })
+      .catch(() => {})
+      .finally(() => setAuthLoading(false));
+  }, []);
+
+  const loadLibrary = useCallback(async () => {
+    if (!user) return;
+    setLoadingShows(true);
+    try {
+      const params = new URLSearchParams();
+      if (filterStatus !== 'Todas') params.set('watch_status', filterStatus);
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+
+      const [showsRes, statsRes] = await Promise.all([
+        apiFetch(`/shows?${params.toString()}`),
+        apiFetch('/stats'),
+      ]);
+      setShows(showsRes.shows || []);
+      setStats(statsRes);
+    } catch {
+      // handled silently on quick filter changes
+    } finally {
+      setLoadingShows(false);
+    }
+  }, [user, filterStatus, searchQuery]);
+
+  useEffect(() => {
+    loadLibrary();
+  }, [loadLibrary]);
+
+  const handleLogout = async () => {
+    await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    setUser(null);
+    setShows([]);
+  };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthScreen
+        allowRegistration={allowRegistration}
+        onAuthenticated={(u) => setUser(u)}
+      />
+    );
+  }
+
+  const tabs = ['Todas', ...WATCH_STATUSES];
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0b0b12] text-slate-900 dark:text-slate-100">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#0b0b12]/80 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <img src="/icons/icon-192.png" alt="TV Tracker" className="w-9 h-9 rounded-xl shadow-md" />
+            <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-transparent">
+              TV Tracker
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSearch(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-500/20 transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Adicionar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowImport(true)}
+              title="Importar planilha"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDark((d) => !d)}
+              title="Alternar tema"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+            >
+              {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              title="Configurações"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sair"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-rose-500/10 hover:text-rose-500 transition"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* Stats bar */}
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { label: 'Total de Séries', value: stats.total, color: 'from-violet-500/15 to-cyan-500/10' },
+            { label: 'Assistindo', value: stats.watching, color: 'from-violet-500/20 to-violet-500/5' },
+            { label: 'Finalizadas', value: stats.completed, color: 'from-emerald-500/20 to-emerald-500/5' },
+            { label: 'Episódios Vistos', value: stats.watched_episodes, color: 'from-cyan-500/20 to-cyan-500/5' },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className={`rounded-2xl border border-slate-200/80 dark:border-white/10 bg-gradient-to-br ${item.color} p-4`}
+            >
+              <p className="text-xs text-slate-500 dark:text-slate-400">{item.label}</p>
+              <p className="text-2xl font-bold mt-1">{item.value}</p>
+            </div>
+          ))}
+        </section>
+
+        {/* Search & Filter pills */}
+        <section className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {tabs.map((tab) => {
+              const active = filterStatus === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilterStatus(tab)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition ${
+                    active
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-md shadow-violet-500/20'
+                      : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative sm:w-64 shrink-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filtrar na minha lista..."
+              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500"
+            />
+          </div>
+        </section>
+
+        {/* Library Grid */}
+        {loadingShows ? (
+          <div className="py-20 flex justify-center">
+            <Loader2 className="w-7 h-7 animate-spin text-violet-500" />
+          </div>
+        ) : shows.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-slate-300 dark:border-white/15 py-16 px-4 text-center">
+            <Tv className="w-12 h-12 mx-auto text-slate-400 mb-3" />
+            <h3 className="text-base font-semibold">Nenhuma série por aqui</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5">
+              Adicione séries pelo TMDB ou importe sua planilha <strong>TV Shows.xlsx</strong>.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSearch(true)}
+                className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold transition"
+              >
+                Adicionar série
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowImport(true)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/10 text-sm font-medium transition"
+              >
+                Importar XLSX
+              </button>
+            </div>
+          </div>
+        ) : (
+          <section className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {shows.map((s) => (
+              <ShowCard key={s.id} show={s} onClick={(item) => setSelectedShowId(item.id)} />
+            ))}
+          </section>
+        )}
+      </main>
+
+      {/* Modals */}
+      {selectedShowId && (
+        <ShowDetailModal
+          showId={selectedShowId}
+          onClose={() => setSelectedShowId(null)}
+          onUpdated={loadLibrary}
+        />
+      )}
+      {showSearch && (
+        <SearchModal onClose={() => setShowSearch(false)} onAdded={loadLibrary} />
+      )}
+      {showImport && (
+        <ImportModal onClose={() => setShowImport(false)} onImported={loadLibrary} />
+      )}
+      {showSettings && (
+        <SettingsModal user={user} onClose={() => setShowSettings(false)} />
+      )}
+    </div>
+  );
+}
