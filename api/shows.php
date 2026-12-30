@@ -9,6 +9,13 @@ function sync_show_from_tmdb(int $tmdbId): array
 {
     $pdo = db();
     $data = tmdb_request('/tv/' . $tmdbId, ['append_to_response' => 'external_ids']);
+    $enData = null;
+    try {
+        $enData = tmdb_request('/tv/' . $tmdbId, ['language' => 'en-US']);
+    } catch (Throwable) {
+        $enData = null;
+    }
+    $originalPosterPath = $enData['poster_path'] ?? ($data['poster_path'] ?? null);
 
     $rawStatus = $data['status'] ?? null;
     $showStatus = map_tmdb_status($rawStatus);
@@ -20,16 +27,17 @@ function sync_show_from_tmdb(int $tmdbId): array
     $stmt = $pdo->prepare(
         'INSERT INTO shows (
             tmdb_id, imdb_id, title, original_title, overview,
-            poster_path, backdrop_path, first_air_date, last_air_date,
+            poster_path, original_poster_path, backdrop_path, first_air_date, last_air_date,
             show_status, raw_tmdb_status, total_seasons, total_episodes,
             vote_average, genres, last_synced_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
          ON DUPLICATE KEY UPDATE
             imdb_id = VALUES(imdb_id),
             title = VALUES(title),
             original_title = VALUES(original_title),
             overview = VALUES(overview),
             poster_path = VALUES(poster_path),
+            original_poster_path = VALUES(original_poster_path),
             backdrop_path = VALUES(backdrop_path),
             first_air_date = VALUES(first_air_date),
             last_air_date = VALUES(last_air_date),
@@ -49,6 +57,7 @@ function sync_show_from_tmdb(int $tmdbId): array
         $data['original_name'] ?? null,
         $data['overview'] ?? null,
         $data['poster_path'] ?? null,
+        $originalPosterPath,
         $data['backdrop_path'] ?? null,
         ($data['first_air_date'] ?? '') !== '' ? $data['first_air_date'] : null,
         ($data['last_air_date'] ?? '') !== '' ? $data['last_air_date'] : null,
@@ -166,7 +175,7 @@ if ($path === '/episodes/upcoming' && $method === 'GET') {
     $stmt = $pdo->prepare(
         'SELECT e.id AS episode_id, e.season_number, e.episode_number, e.name AS episode_name,
                 e.air_date, e.runtime,
-                s.id AS show_id, s.title, s.original_title, s.poster_path, s.show_status
+                s.id AS show_id, s.title, s.original_title, s.poster_path, s.original_poster_path, s.show_status
          FROM user_shows us
          INNER JOIN shows s ON s.id = us.show_id
          INNER JOIN episodes e ON e.show_id = s.id AND e.season_number > 0

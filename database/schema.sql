@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS shows (
     original_title VARCHAR(255) DEFAULT NULL,
     overview TEXT DEFAULT NULL,
     poster_path VARCHAR(255) DEFAULT NULL,
+    original_poster_path VARCHAR(255) DEFAULT NULL,
     backdrop_path VARCHAR(255) DEFAULT NULL,
     first_air_date DATE DEFAULT NULL,
     last_air_date DATE DEFAULT NULL,

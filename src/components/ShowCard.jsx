@@ -4,12 +4,12 @@ import {
   ENDING_RATING_STYLES,
   SHOW_STATUS_STYLES,
   WATCH_STATUS_STYLES,
+  displayPoster,
   displayTitle,
-  tmdbPoster,
 } from '../lib/constants';
 
 export default function ShowCard({ show, titleLang = 'pt', selectable = false, selected = false, onClick }) {
-  const poster = tmdbPoster(show.poster_path, 'w342');
+  const poster = displayPoster(show, titleLang, 'w342');
   const title = displayTitle(show, titleLang);
   const totalEp = Number(show.synced_episodes || show.total_episodes || 0);
   const watchedEp = Number(show.watched_episodes || 0);

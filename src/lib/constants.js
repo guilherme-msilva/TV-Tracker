@@ -61,3 +61,12 @@ export function displayTitle(show, titleLang = 'pt') {
   }
   return show.title || show.original_title || '';
 }
+
+export function displayPoster(show, titleLang = 'pt', size = 'w342') {
+  if (!show) return null;
+  const path =
+    titleLang === 'original'
+      ? show.original_poster_path || show.poster_path
+      : show.poster_path || show.original_poster_path;
+  return tmdbPoster(path, size);
+}

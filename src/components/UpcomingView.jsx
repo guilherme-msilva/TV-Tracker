@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, Check, Clock, Tv } from 'lucide-react';
-import { displayTitle, tmdbPoster } from '../lib/constants';
+import { displayPoster, displayTitle } from '../lib/constants';
 
 function formatPtDateWithWeekday(isoDate) {
   if (!isoDate) return 'Data não informada';
@@ -90,7 +90,7 @@ export default function UpcomingView({ episodes, titleLang, onSelectShow, onMark
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {list.map((ep) => {
-            const poster = tmdbPoster(ep.poster_path, 'w154');
+            const poster = displayPoster(ep, titleLang, 'w154');
             return (
               <div
                 key={`up-page-${ep.episode_id}`}

@@ -13,10 +13,10 @@ import {
   ENDING_RATINGS,
   SHOW_STATUS_STYLES,
   WATCH_STATUSES,
+  displayPoster,
   displayTitle,
   imdbUrl,
   tmdbBackdrop,
-  tmdbPoster,
 } from '../lib/constants';
 
 export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onUpdated }) {
@@ -197,9 +197,9 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
 
             <div className="px-5 sm:px-8 pb-8 -mt-20 relative z-10">
               <div className="flex flex-col sm:flex-row gap-5">
-                {tmdbPoster(show.poster_path, 'w342') && (
+                {displayPoster(show, titleLang, 'w342') && (
                   <img
-                    src={tmdbPoster(show.poster_path, 'w342')}
+                    src={displayPoster(show, titleLang, 'w342')}
                     alt={show.title}
                     className="w-28 sm:w-36 aspect-[2/3] rounded-2xl object-cover shadow-2xl border border-white/15 shrink-0"
                   />
