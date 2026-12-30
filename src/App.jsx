@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  CheckCheck,
+  CheckSquare,
   FileSpreadsheet,
   Loader2,
   LogOut,
@@ -9,6 +11,7 @@ import {
   Settings,
   Sun,
   Tv,
+  X,
 } from 'lucide-react';
 import AuthScreen from './components/AuthScreen';
 import ImportModal from './components/ImportModal';
@@ -44,6 +47,60 @@ export default function App() {
   const [showSearch, setShowSearch] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkStatus, setBulkStatus] = useState('Finalizada');
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const toggleSelectShow = (show) => {
+    setSelectedIds((prev) =>
+      prev.includes(show.id) ? prev.filter((id) => id !== show.id) : [...prev, show.id]
+    );
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds([]);
+  };
+
+  const handleBulkStatus = async () => {
+    if (!selectedIds.length) return;
+    setBulkBusy(true);
+    try {
+      await Promise.all(
+        selectedIds.map((id) =>
+          apiFetch(`/shows/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ watch_status: bulkStatus }),
+          })
+        )
+      );
+      await loadLibrary();
+      exitSelectMode();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkMarkAllWatched = async () => {
+    if (!selectedIds.length) return;
+    setBulkBusy(true);
+    try {
+      await Promise.all(
+        selectedIds.map((id) =>
+          apiFetch(`/shows/${id}/mark-all`, {
+            method: 'POST',
+            body: JSON.stringify({ watched: true }),
+          })
+        )
+      );
+      await loadLibrary();
+      exitSelectMode();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -245,17 +302,88 @@ export default function App() {
             })}
           </div>
 
-          <div className="relative sm:w-64 shrink-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filtrar na minha lista..."
-              className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500"
-            />
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+                selectMode
+                  ? 'bg-violet-600 text-white border-violet-600'
+                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10'
+              }`}
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              {selectMode ? 'Cancelar' : 'Selecionar'}
+            </button>
+            <div className="relative sm:w-56">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filtrar na minha lista..."
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500"
+              />
+            </div>
           </div>
         </section>
+
+        {/* Bulk action bar */}
+        {selectMode && (
+          <section className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl border border-violet-500/40 bg-white/95 dark:bg-[#17172a]/95 backdrop-blur-xl shadow-lg">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <span>{selectedIds.length} selecionada(s)</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(
+                    selectedIds.length === shows.length ? [] : shows.map((s) => s.id)
+                  )
+                }
+                className="text-xs text-violet-600 dark:text-violet-400 hover:underline font-medium"
+              >
+                {selectedIds.length === shows.length ? 'Desmarcar todas' : 'Selecionar todas'}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={bulkStatus}
+                onChange={(e) => setBulkStatus(e.target.value)}
+                className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#19192b] px-3 py-1.5 text-xs outline-none"
+              >
+                {WATCH_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleBulkStatus}
+                disabled={bulkBusy || !selectedIds.length}
+                className="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                Alterar status
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkMarkAllWatched}
+                disabled={bulkBusy || !selectedIds.length}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                Marcar episódios vistos
+              </button>
+              <button
+                type="button"
+                onClick={exitSelectMode}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Library Grid */}
         {loadingShows ? (
@@ -293,7 +421,11 @@ export default function App() {
                 key={s.id}
                 show={s}
                 titleLang={titleLang}
-                onClick={(item) => setSelectedShowId(item.id)}
+                selectable={selectMode}
+                selected={selectedIds.includes(s.id)}
+                onClick={(item) =>
+                  selectMode ? toggleSelectShow(item) : setSelectedShowId(item.id)
+                }
               />
             ))}
           </section>

@@ -16,6 +16,7 @@ const normalizeEnding = (val) => {
 
 export default function ImportModal({ onClose, onImported }) {
   const [rows, setRows] = useState([]);
+  const [activeTab, setActiveTab] = useState('pending'); // pending | skipped | imported
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
@@ -207,15 +208,50 @@ export default function ImportModal({ onClose, onImported }) {
             <div className="text-center py-12 text-sm text-slate-500 dark:text-slate-400">
               Selecione o arquivo <strong>TV Shows.xlsx</strong> para revisar as correspondências no TMDB e importar com seus status e avaliações do final.
             </div>
-          ) : (
-            rows.map((r, idx) => (
+          ) : (() => {
+            const pendingRows = rows.map((r, i) => ({ ...r, _i: i })).filter((r) => r.status !== 'skipped' && r.status !== 'imported');
+            const skippedRows = rows.map((r, i) => ({ ...r, _i: i })).filter((r) => r.status === 'skipped');
+            const importedRows = rows.map((r, i) => ({ ...r, _i: i })).filter((r) => r.status === 'imported');
+            const visibleRows = activeTab === 'skipped' ? skippedRows : activeTab === 'imported' ? importedRows : pendingRows;
+
+            return (
+              <>
+                <div className="flex gap-2 pb-2 border-b border-slate-200 dark:border-white/10">
+                  {[
+                    { id: 'pending', label: `Pendentes / Novas (${pendingRows.length})` },
+                    { id: 'skipped', label: `Ignoradas / Já cadastradas (${skippedRows.length})` },
+                    { id: 'imported', label: `Importadas (${importedRows.length})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
+                        activeTab === tab.id
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {visibleRows.length === 0 ? (
+                  <p className="text-center py-8 text-sm text-slate-500 dark:text-slate-400">
+                    Nenhuma série nesta aba.
+                  </p>
+                ) : (
+                  visibleRows.map((r) => {
+                    const idx = r._i;
+                    return (
               <div
                 key={r.idx}
                 className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center gap-3 ${
                   r.status === 'imported'
                     ? 'border-emerald-500/30 bg-emerald-500/10'
                     : r.status === 'skipped'
-                    ? 'opacity-50 border-slate-200 dark:border-white/5'
+                    ? 'opacity-75 border-slate-200 dark:border-white/5 bg-slate-50/40 dark:bg-white/[0.01]'
                     : 'border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02]'
                 }`}
               >
@@ -291,8 +327,12 @@ export default function ImportModal({ onClose, onImported }) {
                   )}
                 </div>
               </div>
-            ))
-          )}
+                    );
+                  })
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>

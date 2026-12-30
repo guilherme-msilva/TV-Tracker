@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, Tv } from 'lucide-react';
+import { Check, Star, Tv } from 'lucide-react';
 import {
   ENDING_RATING_STYLES,
   SHOW_STATUS_STYLES,
@@ -8,7 +8,7 @@ import {
   tmdbPoster,
 } from '../lib/constants';
 
-export default function ShowCard({ show, titleLang = 'pt', onClick }) {
+export default function ShowCard({ show, titleLang = 'pt', selectable = false, selected = false, onClick }) {
   const poster = tmdbPoster(show.poster_path, 'w342');
   const title = displayTitle(show, titleLang);
   const totalEp = Number(show.synced_episodes || show.total_episodes || 0);
@@ -19,9 +19,24 @@ export default function ShowCard({ show, titleLang = 'pt', onClick }) {
     <button
       type="button"
       onClick={() => onClick(show)}
-      className="group relative flex flex-col text-left rounded-2xl overflow-hidden border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#141422] hover:border-violet-500/50 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-violet-500/10 focus:outline-none focus:ring-2 focus:ring-violet-500"
+      className={`group relative flex flex-col text-left rounded-2xl overflow-hidden border bg-white dark:bg-[#141422] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-violet-500/10 focus:outline-none focus:ring-2 focus:ring-violet-500 ${
+        selected
+          ? 'border-violet-500 ring-2 ring-violet-500/60'
+          : 'border-slate-200/80 dark:border-white/10 hover:border-violet-500/50'
+      }`}
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-200 dark:bg-slate-900">
+        {selectable && (
+          <div
+            className={`absolute top-2.5 right-2.5 z-20 w-6 h-6 rounded-full border-2 flex items-center justify-center transition ${
+              selected
+                ? 'bg-violet-600 border-violet-600 text-white'
+                : 'bg-black/50 border-white/80'
+            }`}
+          >
+            {selected && <Check className="w-3.5 h-3.5" />}
+          </div>
+        )}
         {poster ? (
           <img
             src={poster}
