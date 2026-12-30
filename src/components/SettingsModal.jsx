@@ -6,6 +6,7 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
   const [credentials, setCredentials] = useState([]);
   const [deviceName, setDeviceName] = useState('iPhone / Face ID');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [markingCompleted, setMarkingCompleted] = useState(false);
 
   const [allowReg, setAllowReg] = useState(true);
   const [tmdbKey, setTmdbKey] = useState('');
@@ -59,6 +60,20 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
       setCredentials((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const handleMarkCompletedShows = async () => {
+    setMarkingCompleted(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiFetch('/shows/mark-completed', { method: 'POST' });
+      setMsg(`${res.marked || 0} episódios de séries finalizadas foram marcados como assistidos!`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setMarkingCompleted(false);
     }
   };
 
@@ -153,6 +168,22 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
                   Original
                 </button>
               </div>
+            </div>
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02]">
+              <div>
+                <p className="text-sm font-medium">Séries finalizadas</p>
+                <p className="text-xs text-slate-500">
+                  Marca todos os episódios como assistidos nas séries com status &ldquo;Finalizada&rdquo;.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleMarkCompletedShows}
+                disabled={markingCompleted}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition disabled:opacity-60"
+              >
+                {markingCompleted ? 'Marcando...' : 'Marcar todos'}
+              </button>
             </div>
           </section>
 

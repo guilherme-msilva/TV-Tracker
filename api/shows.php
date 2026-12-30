@@ -172,7 +172,10 @@ if ($path === '/shows' && $method === 'GET') {
                    (SELECT COUNT(*) FROM episodes e WHERE e.show_id = s.id AND e.season_number > 0) AS synced_episodes,
                    (SELECT COUNT(*) FROM user_episodes ue
                     INNER JOIN episodes e ON e.id = ue.episode_id
-                    WHERE ue.user_id = us.user_id AND e.show_id = s.id) AS watched_episodes
+                    WHERE ue.user_id = us.user_id AND e.show_id = s.id) AS watched_episodes,
+                   (SELECT MAX(ue.watched_at) FROM user_episodes ue
+                    INNER JOIN episodes e ON e.id = ue.episode_id
+                    WHERE ue.user_id = us.user_id AND e.show_id = s.id) AS last_watched_at
             FROM user_shows us
             INNER JOIN shows s ON s.id = us.show_id
             WHERE us.user_id = ?';
@@ -187,7 +190,7 @@ if ($path === '/shows' && $method === 'GET') {
         $params[] = '%' . $search . '%';
         $params[] = '%' . $search . '%';
     }
-    $sql .= ' ORDER BY s.title ASC';
+    $sql .= ' ORDER BY (last_watched_at IS NULL) ASC, last_watched_at DESC, s.title ASC';
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
@@ -243,6 +246,16 @@ if ($path === '/shows' && $method === 'POST') {
     $epCount = (int)$pdo->query('SELECT COUNT(*) FROM episodes WHERE show_id = ' . (int)$show['id'])->fetchColumn();
     if ($epCount === 0 && (int)$show['total_seasons'] > 0) {
         sync_episodes_from_tmdb($show);
+    }
+
+    // Auto-mark all episodes as watched if the show is already completed
+    if ($watchStatus === 'Finalizada') {
+        $epIds = $pdo->prepare('SELECT id FROM episodes WHERE show_id = ? AND season_number > 0');
+        $epIds->execute([$show['id']]);
+        $insEp = $pdo->prepare('INSERT IGNORE INTO user_episodes (user_id, episode_id) VALUES (?, ?)');
+        foreach ($epIds->fetchAll(PDO::FETCH_COLUMN) as $eid) {
+            $insEp->execute([$user['id'], $eid]);
+        }
     }
 
     json_response(['show' => $show, 'ok' => true], 201);
@@ -359,6 +372,44 @@ if (preg_match('#^/episodes/(\d+)/toggle$#', $path, $m) && $method === 'POST') {
         $watched = true;
     }
     json_response(['ok' => true, 'watched' => $watched]);
+}
+
+// POST /shows/mark-completed (mark all episodes of user's completed shows as watched)
+if ($path === '/shows/mark-completed' && $method === 'POST') {
+    $stmt = $pdo->prepare(
+        'INSERT IGNORE INTO user_episodes (user_id, episode_id)
+         SELECT us.user_id, e.id
+         FROM user_shows us
+         INNER JOIN episodes e ON e.show_id = us.show_id AND e.season_number > 0
+         WHERE us.user_id = ? AND us.watch_status = "Finalizada"'
+    );
+    $stmt->execute([$user['id']]);
+    json_response(['ok' => true, 'marked' => $stmt->rowCount()]);
+}
+
+// POST /shows/{id}/mark-all (mark/unmark all episodes of a show)
+if (preg_match('#^/shows/(\d+)/mark-all$#', $path, $m) && $method === 'POST') {
+    $showId = (int)$m[1];
+    $body = read_json_body();
+    $watched = (bool)($body['watched'] ?? true);
+
+    $epStmt = $pdo->prepare('SELECT id FROM episodes WHERE show_id = ? AND season_number > 0');
+    $epStmt->execute([$showId]);
+    $ids = $epStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    if ($ids) {
+        if ($watched) {
+            $ins = $pdo->prepare('INSERT IGNORE INTO user_episodes (user_id, episode_id) VALUES (?, ?)');
+            foreach ($ids as $id) {
+                $ins->execute([$user['id'], $id]);
+            }
+        } else {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $del = $pdo->prepare("DELETE FROM user_episodes WHERE user_id = ? AND episode_id IN ($placeholders)");
+            $del->execute(array_merge([$user['id']], $ids));
+        }
+    }
+    json_response(['ok' => true, 'watched' => $watched, 'count' => count($ids)]);
 }
 
 // POST /shows/{id}/season/{season}/mark

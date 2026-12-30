@@ -192,6 +192,37 @@ export default function App() {
           ))}
         </section>
 
+        {/* Continue Watching highlight */}
+        {!searchQuery.trim() && filterStatus === 'Todas' && (() => {
+          const recentWatching = shows
+            .filter((s) => s.watch_status === 'Assistindo')
+            .slice(0, 6);
+          if (!recentWatching.length) return null;
+          return (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight">
+                  Continuar Assistindo
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Últimas atualizadas primeiro
+                </span>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+                {recentWatching.map((s) => (
+                  <div key={`recent-${s.id}`} className="w-36 sm:w-40 shrink-0">
+                    <ShowCard
+                      show={s}
+                      titleLang={titleLang}
+                      onClick={(item) => setSelectedShowId(item.id)}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
+
         {/* Search & Filter pills */}
         <section className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
           <div className="flex gap-2 overflow-x-auto pb-1">

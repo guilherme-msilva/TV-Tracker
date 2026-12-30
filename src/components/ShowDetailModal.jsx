@@ -111,6 +111,19 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
     }
   };
 
+  const handleMarkAll = async (watched) => {
+    try {
+      await apiFetch(`/shows/${showId}/mark-all`, {
+        method: 'POST',
+        body: JSON.stringify({ watched }),
+      });
+      setEpisodes((prev) => prev.map((ep) => ({ ...ep, watched: watched ? 1 : 0 })));
+      onUpdated?.();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleMarkSeason = async (watched) => {
     try {
       await apiFetch(`/shows/${showId}/season/${activeSeason}/mark`, {
@@ -345,7 +358,15 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
                     </p>
                   </div>
                   {seasons.length > 0 && (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleMarkAll(true)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25 transition"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        Marcar série toda
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleMarkSeason(true)}
@@ -359,7 +380,7 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
                         onClick={() => handleMarkSeason(false)}
                         className="text-xs font-medium px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 transition"
                       >
-                        Desmarcar
+                        Desmarcar temp.
                       </button>
                     </div>
                   )}
@@ -433,6 +454,11 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                   {ep.air_date}
                                   {ep.runtime ? ` • ${ep.runtime} min` : ''}
+                                </p>
+                              )}
+                              {ep.overview && (
+                                <p className="text-xs text-slate-600 dark:text-slate-300/90 mt-1 line-clamp-2 leading-relaxed">
+                                  {ep.overview}
                                 </p>
                               )}
                             </div>

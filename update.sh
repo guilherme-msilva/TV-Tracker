@@ -19,8 +19,9 @@ echo "==> 3. Compilando frontend (React + Vite + Tailwind)..."
 npm run build
 
 echo "==> 4. Publicando arquivos em ${WEB_ROOT} (preservando api/config.php)..."
-mkdir -p "$WEB_ROOT/api"
+mkdir -p "$WEB_ROOT/api" "$WEB_ROOT/icons"
 cp -r dist/* "$WEB_ROOT/"
+cp -r public/icons/* "$WEB_ROOT/icons/"
 cp -r api/*.php "$WEB_ROOT/api/"
 cp public/.htaccess "$WEB_ROOT/.htaccess"
 
