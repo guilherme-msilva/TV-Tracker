@@ -21,8 +21,9 @@ import SearchModal from './components/SearchModal';
 import SettingsModal from './components/SettingsModal';
 import ShowCard from './components/ShowCard';
 import ShowDetailModal from './components/ShowDetailModal';
+import UpcomingView from './components/UpcomingView';
 import { apiFetch } from './lib/api';
-import { WATCH_STATUSES, displayTitle, tmdbPoster } from './lib/constants';
+import { WATCH_STATUSES } from './lib/constants';
 
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
@@ -49,6 +50,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedShowId, setSelectedShowId] = useState(null);
+  const [activeView, setActiveView] = useState('library'); // library | upcoming
   const [showSearch, setShowSearch] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -198,9 +200,34 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <img src="/icons/icon-192.png" alt="TV Tracker" className="w-9 h-9 rounded-xl shadow-md" />
-            <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-transparent">
+            <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-transparent hidden sm:inline">
               TV Tracker
             </span>
+            <nav className="flex items-center gap-1 ml-1 sm:ml-4 bg-slate-100 dark:bg-white/5 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setActiveView('library')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeView === 'library'
+                    ? 'bg-white dark:bg-[#1b1b2e] shadow text-violet-600 dark:text-violet-300'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Séries
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('upcoming')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeView === 'upcoming'
+                    ? 'bg-white dark:bg-[#1b1b2e] shadow text-cyan-600 dark:text-cyan-300'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                Próximos
+              </button>
+            </nav>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -249,6 +276,15 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {activeView === 'upcoming' ? (
+          <UpcomingView
+            episodes={upcoming}
+            titleLang={titleLang}
+            onSelectShow={(id) => setSelectedShowId(id)}
+            onMarkWatched={handleQuickMarkEpisode}
+          />
+        ) : (
+        <>
         {/* Stats bar */}
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
@@ -297,71 +333,6 @@ export default function App() {
             </section>
           );
         })()}
-
-        {/* Upcoming Episodes */}
-        {!searchQuery.trim() && filterStatus === 'Todas' && upcoming.length > 0 && (
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-cyan-400" />
-                <h2 className="text-base sm:text-lg font-bold tracking-tight">
-                  Próximos Episódios
-                </h2>
-              </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Por data crescente
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {upcoming.slice(0, 6).map((ep) => {
-                const poster = tmdbPoster(ep.poster_path, 'w154');
-                return (
-                  <div
-                    key={`up-${ep.episode_id}`}
-                    className="flex items-center gap-3 p-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#141422] hover:border-violet-500/40 transition"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedShowId(ep.show_id)}
-                      className="flex items-center gap-3 flex-1 min-w-0 text-left"
-                    >
-                      {poster ? (
-                        <img
-                          src={poster}
-                          alt=""
-                          className="w-10 h-14 rounded-lg object-cover shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-14 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold truncate">
-                          {displayTitle(ep, titleLang)}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          T{String(ep.season_number).padStart(2, '0')}E
-                          {String(ep.episode_number).padStart(2, '0')}
-                          {ep.episode_name ? ` • ${ep.episode_name}` : ''}
-                        </p>
-                        <p className="text-[11px] text-cyan-600 dark:text-cyan-400 font-medium mt-0.5">
-                          {ep.air_date || 'Data não informada'}
-                        </p>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickMarkEpisode(ep.episode_id)}
-                      title="Marcar episódio como assistido"
-                      className="p-2 rounded-full border border-slate-200 dark:border-white/15 hover:bg-emerald-500 hover:border-emerald-500 hover:text-white transition shrink-0"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         {/* Search & Filter pills */}
         <section className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
@@ -546,6 +517,8 @@ export default function App() {
               />
             ))}
           </section>
+        )}
+        </>
         )}
       </main>
 
