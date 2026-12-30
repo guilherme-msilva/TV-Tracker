@@ -138,6 +138,7 @@ export default function App() {
       if (filterStatus !== 'Todas') params.set('watch_status', filterStatus);
       if (filterShowStatus !== 'Todos') params.set('show_status', filterShowStatus);
       if (sortBy) params.set('sort', sortBy);
+      params.set('title_lang', titleLang);
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
 
       const [showsRes, statsRes, upcomingRes] = await Promise.all([
@@ -153,7 +154,7 @@ export default function App() {
     } finally {
       setLoadingShows(false);
     }
-  }, [user, filterStatus, filterShowStatus, sortBy, searchQuery]);
+  }, [user, filterStatus, filterShowStatus, sortBy, titleLang, searchQuery]);
 
   const handleQuickMarkEpisode = async (epId) => {
     try {

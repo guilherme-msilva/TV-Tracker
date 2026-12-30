@@ -29,7 +29,7 @@ export default function UpcomingView({ episodes, titleLang, onSelectShow, onMark
     const airedList = [];
     const futureList = [];
     for (const ep of episodes) {
-      if (ep.air_date && ep.air_date > todayIso) {
+      if (!ep.air_date || ep.air_date > todayIso) {
         futureList.push(ep);
       } else {
         airedList.push(ep);

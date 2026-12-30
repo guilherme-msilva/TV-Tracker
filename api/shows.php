@@ -194,6 +194,8 @@ if ($path === '/shows' && $method === 'GET') {
     $showStatus = trim((string)($_GET['show_status'] ?? ''));
     $search = trim((string)($_GET['q'] ?? ''));
     $sort = trim((string)($_GET['sort'] ?? 'recent'));
+    $titleLang = trim((string)($_GET['title_lang'] ?? 'pt'));
+    $titleExpr = ($titleLang === 'original') ? "COALESCE(NULLIF(s.original_title, ''), s.title)" : 's.title';
 
     $sql = 'SELECT s.*,
                    us.watch_status, us.ending_rating, us.score, us.notes,
@@ -225,11 +227,11 @@ if ($path === '/shows' && $method === 'GET') {
     }
 
     $orderBy = match ($sort) {
-        'title_asc' => 's.title ASC',
-        'title_desc' => 's.title DESC',
-        'air_date_desc' => '(s.first_air_date IS NULL) ASC, s.first_air_date DESC, s.title ASC',
-        'air_date_asc' => '(s.first_air_date IS NULL) ASC, s.first_air_date ASC, s.title ASC',
-        default => '(last_watched_at IS NULL) ASC, last_watched_at DESC, s.title ASC',
+        'title_asc' => "$titleExpr ASC",
+        'title_desc' => "$titleExpr DESC",
+        'air_date_desc' => "(s.first_air_date IS NULL) ASC, s.first_air_date DESC, $titleExpr ASC",
+        'air_date_asc' => "(s.first_air_date IS NULL) ASC, s.first_air_date ASC, $titleExpr ASC",
+        default => "(last_watched_at IS NULL) ASC, last_watched_at DESC, $titleExpr ASC",
     };
     $sql .= ' ORDER BY ' . $orderBy;
 
