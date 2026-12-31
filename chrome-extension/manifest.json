@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "TV Tracker — Max Scrobbler",
+  "version": "1.0.0",
+  "description": "Marca automaticamente no TV Tracker os episódios que você assiste na Max (HBO Max).",
+  "permissions": ["storage", "notifications"],
+  "host_permissions": [
+    "*://*.max.com/*",
+    "*://*.hbomax.com/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "TV Tracker Scrobbler"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.max.com/*", "*://*.hbomax.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

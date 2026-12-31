@@ -92,6 +92,24 @@ if ($path === '/auth/login' && $method === 'POST') {
     json_response(['user' => $user]);
 }
 
+if ($path === '/auth/api-token' && $method === 'GET') {
+    $user = require_auth();
+    $stmt = db()->prepare('SELECT api_token FROM users WHERE id = ?');
+    $stmt->execute([$user['id']]);
+    $token = (string)($stmt->fetchColumn() ?: '');
+    json_response([
+        'has_token' => $token !== '',
+        'preview' => $token !== '' ? substr($token, 0, 6) . '••••' . substr($token, -4) : '',
+    ]);
+}
+
+if ($path === '/auth/api-token' && $method === 'POST') {
+    $user = require_auth();
+    $token = bin2hex(random_bytes(24));
+    db()->prepare('UPDATE users SET api_token = ? WHERE id = ?')->execute([$token, $user['id']]);
+    json_response(['token' => $token]);
+}
+
 if ($path === '/auth/logout' && $method === 'POST') {
     start_app_session();
     $_SESSION = [];

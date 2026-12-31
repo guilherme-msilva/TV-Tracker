@@ -418,6 +418,60 @@ if (preg_match('#^/shows/(\d+)/sync$#', $path, $m) && $method === 'POST') {
     json_response(['ok' => true, 'show' => $updated]);
 }
 
+// POST /episodes/scrobble (used by the Chrome extension to auto-mark watched episodes)
+if ($path === '/episodes/scrobble' && $method === 'POST') {
+    $body = read_json_body();
+    $title = trim((string)($body['title'] ?? ''));
+    $season = (int)($body['season'] ?? 0);
+    $episode = (int)($body['episode'] ?? 0);
+
+    if ($title === '' || $season <= 0 || $episode <= 0) {
+        json_error('Informe title, season e episode válidos.');
+    }
+
+    $like = '%' . $title . '%';
+    $stmt = $pdo->prepare(
+        'SELECT s.id, s.title
+         FROM user_shows us
+         INNER JOIN shows s ON s.id = us.show_id
+         WHERE us.user_id = ?
+           AND (LOWER(s.title) = LOWER(?)
+                OR LOWER(s.english_title) = LOWER(?)
+                OR LOWER(s.original_title) = LOWER(?)
+                OR s.title LIKE ?
+                OR s.english_title LIKE ?
+                OR s.original_title LIKE ?)
+         LIMIT 1'
+    );
+    $stmt->execute([$user['id'], $title, $title, $title, $like, $like, $like]);
+    $show = $stmt->fetch();
+    if (!$show) {
+        json_error('Série não encontrada na sua lista: ' . $title, 404);
+    }
+
+    $epStmt = $pdo->prepare(
+        'SELECT id, name FROM episodes WHERE show_id = ? AND season_number = ? AND episode_number = ? LIMIT 1'
+    );
+    $epStmt->execute([$show['id'], $season, $episode]);
+    $ep = $epStmt->fetch();
+    if (!$ep) {
+        json_error("Episódio T{$season}E{$episode} não encontrado em {$show['title']}.", 404);
+    }
+
+    $pdo->prepare('INSERT IGNORE INTO user_episodes (user_id, episode_id) VALUES (?, ?)')
+        ->execute([$user['id'], $ep['id']]);
+    $pdo->prepare('UPDATE user_shows SET watch_status = "Assistindo" WHERE user_id = ? AND show_id = ? AND watch_status = "Ainda Não Assisti"')
+        ->execute([$user['id'], $show['id']]);
+
+    json_response([
+        'ok' => true,
+        'show' => $show['title'],
+        'season' => $season,
+        'episode' => $episode,
+        'episode_name' => $ep['name'],
+    ]);
+}
+
 // POST /episodes/{id}/toggle
 if (preg_match('#^/episodes/(\d+)/toggle$#', $path, $m) && $method === 'POST') {
     $epId = (int)$m[1];

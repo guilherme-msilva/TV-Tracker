@@ -7,6 +7,8 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
   const [deviceName, setDeviceName] = useState('iPhone / Face ID');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [markingCompleted, setMarkingCompleted] = useState(false);
+  const [apiTokenPreview, setApiTokenPreview] = useState('');
+  const [generatedToken, setGeneratedToken] = useState('');
 
   const [allowReg, setAllowReg] = useState(true);
   const [tmdbKey, setTmdbKey] = useState('');
@@ -22,6 +24,8 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
     try {
       const credRes = await apiFetch('/webauthn/list');
       setCredentials(credRes.credentials || []);
+      const tokRes = await apiFetch('/auth/api-token');
+      setApiTokenPreview(tokRes.preview || '');
       if (isAdmin) {
         const s = await apiFetch('/admin/settings');
         setAllowReg(!!s.allow_registration);
@@ -58,6 +62,19 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
     try {
       await apiFetch(`/webauthn/credentials/${id}`, { method: 'DELETE' });
       setCredentials((prev) => prev.filter((c) => c.id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleGenerateToken = async () => {
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiFetch('/auth/api-token', { method: 'POST' });
+      setGeneratedToken(res.token || '');
+      setApiTokenPreview(res.token ? `${res.token.slice(0, 6)}••••${res.token.slice(-4)}` : '');
+      setMsg('Novo token gerado! Copie e cole na extensão do Chrome.');
     } catch (err) {
       setError(err.message);
     }
@@ -181,6 +198,26 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
                 {markingCompleted ? 'Marcando...' : 'Marcar todos'}
               </button>
             </div>
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02]">
+              <div>
+                <p className="text-sm font-medium">Token de API (Extensão Chrome)</p>
+                <p className="text-xs text-slate-500">
+                  {apiTokenPreview ? `Atual: ${apiTokenPreview}` : 'Nenhum token gerado ainda.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleGenerateToken}
+                className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shrink-0 transition"
+              >
+                {apiTokenPreview ? 'Gerar novo' : 'Gerar token'}
+              </button>
+            </div>
+            {generatedToken && (
+              <div className="p-3 rounded-xl border border-violet-500/30 bg-violet-500/10 text-xs break-all font-mono">
+                {generatedToken}
+              </div>
+            )}
           </section>
 
           <hr className="border-slate-200 dark:border-white/10" />

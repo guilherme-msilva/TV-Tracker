@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body {
+        width: 290px;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #0f0f1a;
+        color: #f1f5f9;
+        padding: 14px;
+        margin: 0;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0 0 10px;
+        background: linear-gradient(90deg, #8b5cf6, #06b6d4);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      label {
+        display: block;
+        font-size: 11px;
+        color: #94a3b8;
+        margin: 8px 0 4px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        background: #1a1a2e;
+        color: #f8fafc;
+        font-size: 12px;
+      }
+      button {
+        width: 100%;
+        margin-top: 12px;
+        padding: 9px;
+        border: 0;
+        border-radius: 8px;
+        background: linear-gradient(90deg, #7c3aed, #06b6d4);
+        color: #fff;
+        font-weight: 600;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      #status {
+        margin-top: 8px;
+        font-size: 11px;
+        color: #34d399;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TV Tracker — Max Scrobbler</h1>
+    <label for="serverUrl">URL do TV Tracker</label>
+    <input id="serverUrl" type="url" placeholder="https://tv.no-ip.org" />
+    <label for="apiToken">Token de API</label>
+    <input id="apiToken" type="password" placeholder="Cole o token de Configurações" />
+    <button id="saveBtn">Salvar configuração</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>
