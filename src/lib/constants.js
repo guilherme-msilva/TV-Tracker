@@ -57,15 +57,29 @@ export function imdbUrl(imdbId) {
 export function displayTitle(show, titleLang = 'pt') {
   if (!show) return '';
   if (titleLang === 'original') {
-    return show.original_title || show.title || '';
+    return show.original_title || show.english_title || show.title || '';
   }
-  return show.title || show.original_title || '';
+  if (titleLang === 'en') {
+    return show.english_title || show.original_title || show.title || '';
+  }
+  return show.title || show.english_title || show.original_title || '';
+}
+
+export function displaySubtitle(show, titleLang = 'pt') {
+  if (!show) return null;
+  const main = displayTitle(show, titleLang);
+  const sub =
+    titleLang === 'original'
+      ? show.title
+      : show.original_title;
+  if (!sub || sub.toLowerCase() === main.toLowerCase()) return null;
+  return sub;
 }
 
 export function displayPoster(show, titleLang = 'pt', size = 'w342') {
   if (!show) return null;
   const path =
-    titleLang === 'original'
+    titleLang === 'original' || titleLang === 'en'
       ? show.original_poster_path || show.poster_path
       : show.poster_path || show.original_poster_path;
   return tmdbPoster(path, size);

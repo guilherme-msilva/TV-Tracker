@@ -145,28 +145,24 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
                 </p>
               </div>
               <div className="flex rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onChangeTitleLang('pt')}
-                  className={`px-3 py-1.5 text-xs font-semibold transition ${
-                    titleLang === 'pt'
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-white dark:bg-[#19192b] text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  Português
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeTitleLang('original')}
-                  className={`px-3 py-1.5 text-xs font-semibold transition ${
-                    titleLang === 'original'
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-white dark:bg-[#19192b] text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  Original
-                </button>
+                {[
+                  { id: 'pt', label: 'Português' },
+                  { id: 'en', label: 'Inglês' },
+                  { id: 'original', label: 'Original' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeTitleLang(opt.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold transition ${
+                      titleLang === opt.id
+                        ? 'bg-violet-600 text-white'
+                        : 'bg-white dark:bg-[#19192b] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02]">

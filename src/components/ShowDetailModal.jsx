@@ -14,6 +14,7 @@ import {
   SHOW_STATUS_STYLES,
   WATCH_STATUSES,
   displayPoster,
+  displaySubtitle,
   displayTitle,
   imdbUrl,
   tmdbBackdrop,
@@ -227,6 +228,11 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
                   <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
                     {displayTitle(show, titleLang)}
                   </h2>
+                  {displaySubtitle(show, titleLang) && (
+                    <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                      {displaySubtitle(show, titleLang)}
+                    </p>
+                  )}
                   {show.overview && (
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-4">
                       {show.overview}

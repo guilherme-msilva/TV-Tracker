@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS shows (
     tmdb_id INT UNSIGNED NOT NULL UNIQUE,
     imdb_id VARCHAR(32) DEFAULT NULL,
     title VARCHAR(255) NOT NULL,
+    english_title VARCHAR(255) DEFAULT NULL,
     original_title VARCHAR(255) DEFAULT NULL,
     overview TEXT DEFAULT NULL,
     poster_path VARCHAR(255) DEFAULT NULL,

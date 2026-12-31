@@ -16,6 +16,7 @@ function sync_show_from_tmdb(int $tmdbId): array
         $enData = null;
     }
     $originalPosterPath = $enData['poster_path'] ?? ($data['poster_path'] ?? null);
+    $englishTitle = $enData['name'] ?? null;
 
     $rawStatus = $data['status'] ?? null;
     $showStatus = map_tmdb_status($rawStatus);
@@ -26,14 +27,15 @@ function sync_show_from_tmdb(int $tmdbId): array
 
     $stmt = $pdo->prepare(
         'INSERT INTO shows (
-            tmdb_id, imdb_id, title, original_title, overview,
+            tmdb_id, imdb_id, title, english_title, original_title, overview,
             poster_path, original_poster_path, backdrop_path, first_air_date, last_air_date,
             show_status, raw_tmdb_status, total_seasons, total_episodes,
             vote_average, genres, last_synced_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
          ON DUPLICATE KEY UPDATE
             imdb_id = VALUES(imdb_id),
             title = VALUES(title),
+            english_title = VALUES(english_title),
             original_title = VALUES(original_title),
             overview = VALUES(overview),
             poster_path = VALUES(poster_path),
@@ -54,6 +56,7 @@ function sync_show_from_tmdb(int $tmdbId): array
         $tmdbId,
         $imdbId ?: null,
         $data['name'] ?? ($data['original_name'] ?? 'Sem título'),
+        $englishTitle,
         $data['original_name'] ?? null,
         $data['overview'] ?? null,
         $data['poster_path'] ?? null,
@@ -175,7 +178,7 @@ if ($path === '/episodes/upcoming' && $method === 'GET') {
     $stmt = $pdo->prepare(
         'SELECT e.id AS episode_id, e.season_number, e.episode_number, e.name AS episode_name,
                 e.air_date, e.runtime,
-                s.id AS show_id, s.title, s.original_title, s.poster_path, s.original_poster_path, s.show_status
+                s.id AS show_id, s.title, s.english_title, s.original_title, s.poster_path, s.original_poster_path, s.show_status
          FROM user_shows us
          INNER JOIN shows s ON s.id = us.show_id
          INNER JOIN episodes e ON e.show_id = s.id AND e.season_number > 0
@@ -204,7 +207,11 @@ if ($path === '/shows' && $method === 'GET') {
     $search = trim((string)($_GET['q'] ?? ''));
     $sort = trim((string)($_GET['sort'] ?? 'recent'));
     $titleLang = trim((string)($_GET['title_lang'] ?? 'pt'));
-    $titleExpr = ($titleLang === 'original') ? "COALESCE(NULLIF(s.original_title, ''), s.title)" : 's.title';
+    $titleExpr = match ($titleLang) {
+        'original' => "COALESCE(NULLIF(s.original_title, ''), s.title)",
+        'en' => "COALESCE(NULLIF(s.english_title, ''), NULLIF(s.original_title, ''), s.title)",
+        default => 's.title',
+    };
 
     $sql = 'SELECT s.*,
                    us.watch_status, us.ending_rating, us.score, us.notes,
