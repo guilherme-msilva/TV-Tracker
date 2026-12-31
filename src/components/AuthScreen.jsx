@@ -7,6 +7,7 @@ export default function AuthScreen({ allowRegistration, onAuthenticated }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [error, setError] = useState('');
@@ -17,7 +18,7 @@ export default function AuthScreen({ allowRegistration, onAuthenticated }) {
     setLoading(true);
     try {
       const endpoint = mode === 'login' ? '/auth/login' : '/auth/register';
-      const payload = mode === 'login' ? { email, password } : { name, email, password };
+      const payload = mode === 'login' ? { email, password, remember } : { name, email, password };
       const data = await apiFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -114,6 +115,18 @@ export default function AuthScreen({ allowRegistration, onAuthenticated }) {
               className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-violet-500"
             />
           </div>
+
+          {mode === 'login' && (
+            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="w-4 h-4 rounded accent-violet-600"
+              />
+              Manter conectado (não expirar login)
+            </label>
+          )}
 
           <button
             type="submit"

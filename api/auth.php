@@ -88,6 +88,10 @@ if ($path === '/auth/login' && $method === 'POST') {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id'];
 
+    if (!empty($body['remember'])) {
+        set_remember_cookie($user);
+    }
+
     unset($user['password_hash']);
     json_response(['user' => $user]);
 }
@@ -113,6 +117,7 @@ if ($path === '/auth/api-token' && $method === 'POST') {
 
 if ($path === '/auth/logout' && $method === 'POST') {
     start_app_session();
+    clear_remember_cookie();
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();

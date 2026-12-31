@@ -61,15 +61,54 @@ function start_app_session(): void
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
+    $lifetime = (int)($cfg['session_lifetime'] ?? (60 * 60 * 24 * 365));
+    ini_set('session.gc_maxlifetime', (string)$lifetime);
+    ini_set('session.cookie_lifetime', (string)$lifetime);
+
     session_name($cfg['session_name'] ?? 'tvtracker_sid');
     session_set_cookie_params([
-        'lifetime' => $cfg['session_lifetime'] ?? 2592000,
+        'lifetime' => $lifetime,
         'path' => '/',
         'secure' => $isHttps,
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
     session_start();
+}
+
+function remember_cookie_secret(): string
+{
+    $cfg = get_config();
+    return hash('sha256', 'tvtracker-remember|' . ($cfg['db']['pass'] ?? '') . '|' . ($cfg['rp_id'] ?? ''));
+}
+
+function set_remember_cookie(array $user): void
+{
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $uid = (string)$user['id'];
+    $sig = hash_hmac('sha256', $uid . '|' . ($user['password_hash'] ?? ''), remember_cookie_secret());
+    $value = $uid . '.' . $sig;
+    setcookie('tvtracker_remember', $value, [
+        'expires' => time() + (60 * 60 * 24 * 365 * 5), // 5 years
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+function clear_remember_cookie(): void
+{
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    setcookie('tvtracker_remember', '', [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
 }
 
 function json_response(mixed $data, int $status = 200): never
@@ -113,13 +152,35 @@ function current_user(): ?array
 
     start_app_session();
     $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId) {
-        return null;
+    if ($userId) {
+        $stmt = db()->prepare('SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ? AND is_active = 1');
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch();
+        if ($user) {
+            return $user;
+        }
     }
-    $stmt = db()->prepare('SELECT id, name, email, role, is_active, created_at FROM users WHERE id = ? AND is_active = 1');
-    $stmt->execute([$userId]);
-    $user = $stmt->fetch();
-    return $user ?: null;
+
+    // Persistent "Keep me logged in" cookie fallback (survives PHP session GC)
+    $remember = $_COOKIE['tvtracker_remember'] ?? '';
+    if ($remember !== '' && str_contains($remember, '.')) {
+        [$uid, $sig] = explode('.', $remember, 2);
+        if (ctype_digit($uid) && $sig !== '') {
+            $stmt = db()->prepare('SELECT id, name, email, password_hash, role, is_active, created_at FROM users WHERE id = ? AND is_active = 1');
+            $stmt->execute([(int)$uid]);
+            $user = $stmt->fetch();
+            if ($user) {
+                $expected = hash_hmac('sha256', $uid . '|' . ($user['password_hash'] ?? ''), remember_cookie_secret());
+                if (hash_equals($expected, $sig)) {
+                    $_SESSION['user_id'] = (int)$user['id'];
+                    unset($user['password_hash']);
+                    return $user;
+                }
+            }
+        }
+    }
+
+    return null;
 }
 
 function require_auth(): array
