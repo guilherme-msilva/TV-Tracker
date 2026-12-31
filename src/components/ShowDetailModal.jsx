@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckCheck,
+  Clock,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -20,7 +21,7 @@ import {
   tmdbBackdrop,
 } from '../lib/constants';
 
-export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onUpdated }) {
+export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onUpdated, onToast }) {
   const [show, setShow] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -100,11 +101,18 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
   };
 
   const handleToggleEpisode = async (epId) => {
+    const target = episodes.find((e) => e.id === epId);
+    const willBeWatched = !Number(target?.watched);
     setEpisodes((prev) =>
-      prev.map((ep) => (ep.id === epId ? { ...ep, watched: Number(ep.watched) ? 0 : 1 } : ep))
+      prev.map((ep) => (ep.id === epId ? { ...ep, watched: willBeWatched ? 1 : 0 } : ep))
     );
     try {
       await apiFetch(`/episodes/${epId}/toggle`, { method: 'POST' });
+      onToast?.(
+        willBeWatched
+          ? `E${String(target?.episode_number || '').padStart(2, '0')} marcado como assistido!`
+          : `E${String(target?.episode_number || '').padStart(2, '0')} desmarcado.`
+      );
       onUpdated?.();
     } catch (err) {
       setError(err.message);
@@ -168,7 +176,12 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+    >
       <div className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12121f] shadow-2xl">
         <button
           type="button"
@@ -460,21 +473,51 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
                     <div className="space-y-2">
                       {currentSeasonEpisodes.map((ep) => {
                         const isWatched = Number(ep.watched) === 1;
+                        const todayIso = new Date().toISOString().slice(0, 10);
+                        const isFuture = !ep.air_date || ep.air_date > todayIso;
+                        if (isFuture && !isWatched) {
+                          return (
+                            <div
+                              key={ep.id}
+                              className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02] text-left opacity-80"
+                            >
+                              <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 border border-cyan-500/30 bg-cyan-500/10 text-cyan-500">
+                                <Clock className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">
+                                  <span className="text-slate-400 mr-2">
+                                    E{String(ep.episode_number).padStart(2, '0')}
+                                  </span>
+                                  {ep.name || 'Sem título'}
+                                </p>
+                                <p className="text-[11px] text-cyan-600 dark:text-cyan-400 font-medium">
+                                  {ep.air_date ? `Estreia em ${ep.air_date}` : 'Em breve'}
+                                </p>
+                                {ep.overview && (
+                                  <p className="text-xs text-slate-600 dark:text-slate-300/90 mt-1 line-clamp-2 leading-relaxed">
+                                    {ep.overview}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        }
                         return (
                           <button
                             key={ep.id}
                             type="button"
                             onClick={() => handleToggleEpisode(ep.id)}
-                            className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition ${
+                            className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left active:scale-[0.99] transition ${
                               isWatched
-                                ? 'border-emerald-500/30 bg-emerald-500/10'
+                                ? 'border-emerald-500/40 bg-emerald-500/12'
                                 : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] hover:border-violet-500/40'
                             }`}
                           >
                             <div
                               className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border transition ${
                                 isWatched
-                                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                                  ? 'bg-emerald-500 border-emerald-500 text-white animate-check-pop shadow-sm shadow-emerald-500/40'
                                   : 'border-slate-300 dark:border-white/25'
                               }`}
                             >

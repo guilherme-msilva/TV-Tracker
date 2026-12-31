@@ -124,14 +124,21 @@ export default function UpcomingView({ episodes, titleLang, onSelectShow, onMark
                     </p>
                   </div>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onMarkWatched(ep.episode_id)}
-                  title="Marcar episódio como assistido"
-                  className="p-2.5 rounded-full border border-slate-200 dark:border-white/15 hover:bg-emerald-500 hover:border-emerald-500 hover:text-white transition shrink-0"
-                >
-                  <Check className="w-4 h-4" />
-                </button>
+                {tab === 'aired' ? (
+                  <button
+                    type="button"
+                    onClick={() => onMarkWatched(ep.episode_id)}
+                    title="Marcar episódio como assistido"
+                    className="p-2.5 rounded-full border border-slate-200 dark:border-white/15 hover:bg-emerald-500 hover:border-emerald-500 hover:text-white active:scale-90 transition shrink-0"
+                  >
+                    <Check className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30 shrink-0">
+                    <Clock className="w-3 h-3" />
+                    Em breve
+                  </span>
+                )}
               </div>
             );
           })}

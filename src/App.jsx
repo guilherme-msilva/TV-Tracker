@@ -56,6 +56,13 @@ export default function App() {
   const [showSearch, setShowSearch] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = useCallback((message, tone = 'success') => {
+    setToast({ message, tone });
+    window.clearTimeout(window.__tvTrackerToast);
+    window.__tvTrackerToast = window.setTimeout(() => setToast(null), 2200);
+  }, []);
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -181,10 +188,11 @@ export default function App() {
 
   const handleQuickMarkEpisode = async (epId) => {
     try {
-      await apiFetch(`/episodes/${epId}/toggle`, { method: 'POST' });
+      const res = await apiFetch(`/episodes/${epId}/toggle`, { method: 'POST' });
+      showToast(res?.watched ? 'Episódio marcado como assistido!' : 'Episódio desmarcado.');
       loadLibrary();
     } catch {
-      // ignore
+      showToast('Erro ao atualizar episódio.', 'error');
     }
   };
 
@@ -218,16 +226,16 @@ export default function App() {
   const tabs = ['Todas', ...WATCH_STATUSES.filter((s) => s !== 'Ainda Não Assisti')];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0b0b12] text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 dark:bg-[#0b0b12] text-slate-900 dark:text-slate-100 pb-20 sm:pb-8">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#0b0b12]/80 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <img src="/icons/icon-192.png" alt="TV Tracker" className="w-9 h-9 rounded-xl shadow-md" />
-            <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-transparent hidden sm:inline">
+      <header className="sticky top-0 z-30 safe-top border-b border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#0b0b12]/90 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src="/icons/icon-192.png" alt="TV Tracker" className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md shrink-0" />
+            <span className="text-base sm:text-lg font-bold tracking-tight bg-gradient-to-r from-violet-500 to-cyan-400 bg-clip-text text-transparent truncate">
               TV Tracker
             </span>
-            <nav className="flex items-center gap-1 ml-1 sm:ml-4 bg-slate-100 dark:bg-white/5 p-1 rounded-xl">
+            <nav className="hidden sm:flex items-center gap-1 ml-4 bg-slate-100 dark:bg-white/5 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveView('library')}
@@ -266,11 +274,11 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowSearch(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-500/20 transition"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-500/20 active:scale-95 transition"
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Adicionar</span>
@@ -279,7 +287,7 @@ export default function App() {
               type="button"
               onClick={() => setShowImport(true)}
               title="Importar planilha"
-              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition"
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
             </button>
@@ -287,7 +295,7 @@ export default function App() {
               type="button"
               onClick={() => setDark((d) => !d)}
               title="Alternar tema"
-              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition"
             >
               {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -295,7 +303,7 @@ export default function App() {
               type="button"
               onClick={() => setShowSettings(true)}
               title="Configurações"
-              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -303,7 +311,7 @@ export default function App() {
               type="button"
               onClick={handleLogout}
               title="Sair"
-              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-rose-500/10 hover:text-rose-500 transition"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-rose-500/10 hover:text-rose-500 active:scale-95 transition"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -311,7 +319,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {activeView === 'upcoming' ? (
           <UpcomingView
             episodes={upcoming}
@@ -613,6 +621,45 @@ export default function App() {
         )}
       </main>
 
+      {/* Mobile Bottom Tab Bar */}
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 safe-bottom border-t border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0f0f1a]/95 backdrop-blur-xl">
+        <div className="grid grid-cols-3 h-14">
+          {[
+            { id: 'library', label: 'Séries', Icon: Tv, activeClass: 'text-violet-600 dark:text-violet-400' },
+            { id: 'watchlist', label: 'Quero Assistir', Icon: Bookmark, activeClass: 'text-amber-600 dark:text-amber-400' },
+            { id: 'upcoming', label: 'Próximos', Icon: Calendar, activeClass: 'text-cyan-600 dark:text-cyan-400' },
+          ].map(({ id, label, Icon, activeClass }) => {
+            const active = activeView === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveView(id)}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold active:scale-95 transition ${
+                  active ? activeClass : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Toast feedback */}
+      {toast && (
+        <div
+          className={`fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full text-xs font-semibold shadow-xl border backdrop-blur-md transition ${
+            toast.tone === 'error'
+              ? 'bg-rose-600/95 text-white border-rose-400/40'
+              : 'bg-emerald-600/95 text-white border-emerald-400/40'
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
+
       {/* Modals */}
       {selectedShowId && (
         <ShowDetailModal
@@ -620,6 +667,7 @@ export default function App() {
           titleLang={titleLang}
           onClose={() => setSelectedShowId(null)}
           onUpdated={loadLibrary}
+          onToast={showToast}
         />
       )}
       {showSearch && (

@@ -3,6 +3,10 @@
   "name": "TV Tracker — Max Scrobbler",
   "version": "1.0.0",
   "description": "Marca automaticamente no TV Tracker os episódios que você assiste na Max (HBO Max).",
+  "icons": {
+    "128": "icons/icon-128.png",
+    "192": "icons/icon-192.png"
+  },
   "permissions": ["storage", "notifications"],
   "host_permissions": [
     "*://*.max.com/*",
@@ -14,7 +18,11 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "TV Tracker Scrobbler"
+    "default_title": "TV Tracker Scrobbler",
+    "default_icon": {
+      "128": "icons/icon-128.png",
+      "192": "icons/icon-192.png"
+    }
   },
   "content_scripts": [
     {
