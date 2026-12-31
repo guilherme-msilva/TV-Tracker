@@ -251,6 +251,37 @@ export default function ShowDetailModal({ showId, titleLang = 'pt', onClose, onU
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}
+                    {watchStatus === 'Ainda Não Assisti' ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setWatchStatus('Assistindo');
+                          await apiFetch(`/shows/${showId}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ watch_status: 'Assistindo' }),
+                          });
+                          onUpdated?.();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
+                      >
+                        Iniciar série
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setWatchStatus('Ainda Não Assisti');
+                          await apiFetch(`/shows/${showId}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({ watch_status: 'Ainda Não Assisti' }),
+                          });
+                          onUpdated?.();
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 text-amber-600 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-medium transition"
+                      >
+                        Mover para Quero Assistir
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleSync}

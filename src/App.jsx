@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Bookmark,
   Calendar,
   Check,
   CheckCheck,
@@ -8,6 +9,7 @@ import {
   Loader2,
   LogOut,
   Moon,
+  Play,
   Plus,
   Search,
   Settings,
@@ -50,7 +52,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedShowId, setSelectedShowId] = useState(null);
-  const [activeView, setActiveView] = useState('library'); // library | upcoming
+  const [activeView, setActiveView] = useState('library'); // library | watchlist | upcoming
   const [showSearch, setShowSearch] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -135,7 +137,11 @@ export default function App() {
     setLoadingShows(true);
     try {
       const params = new URLSearchParams();
-      if (filterStatus !== 'Todas') params.set('watch_status', filterStatus);
+      if (activeView === 'watchlist') {
+        params.set('watch_status', 'Ainda Não Assisti');
+      } else if (filterStatus !== 'Todas') {
+        params.set('watch_status', filterStatus);
+      }
       if (filterShowStatus !== 'Todos') params.set('show_status', filterShowStatus);
       if (sortBy) params.set('sort', sortBy);
       params.set('title_lang', titleLang);
@@ -146,7 +152,12 @@ export default function App() {
         apiFetch('/stats'),
         apiFetch('/episodes/upcoming'),
       ]);
-      setShows(showsRes.shows || []);
+      const allShows = showsRes.shows || [];
+      setShows(
+        activeView === 'library' && filterStatus === 'Todas'
+          ? allShows.filter((s) => s.watch_status !== 'Ainda Não Assisti')
+          : allShows
+      );
       setStats(statsRes);
       setUpcoming(upcomingRes.episodes || []);
     } catch {
@@ -154,7 +165,19 @@ export default function App() {
     } finally {
       setLoadingShows(false);
     }
-  }, [user, filterStatus, filterShowStatus, sortBy, titleLang, searchQuery]);
+  }, [user, activeView, filterStatus, filterShowStatus, sortBy, titleLang, searchQuery]);
+
+  const handleStartShow = async (showId) => {
+    try {
+      await apiFetch(`/shows/${showId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ watch_status: 'Assistindo' }),
+      });
+      loadLibrary();
+    } catch {
+      // ignore
+    }
+  };
 
   const handleQuickMarkEpisode = async (epId) => {
     try {
@@ -192,7 +215,7 @@ export default function App() {
     );
   }
 
-  const tabs = ['Todas', ...WATCH_STATUSES];
+  const tabs = ['Todas', ...WATCH_STATUSES.filter((s) => s !== 'Ainda Não Assisti')];
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0b0b12] text-slate-900 dark:text-slate-100">
@@ -215,6 +238,18 @@ export default function App() {
                 }`}
               >
                 Séries
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('watchlist')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeView === 'watchlist'
+                    ? 'bg-white dark:bg-[#1b1b2e] shadow text-amber-600 dark:text-amber-300'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                Quero Assistir
               </button>
               <button
                 type="button"
@@ -284,6 +319,61 @@ export default function App() {
             onSelectShow={(id) => setSelectedShowId(id)}
             onMarkWatched={handleQuickMarkEpisode}
           />
+        ) : activeView === 'watchlist' ? (
+          <section className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Quero Assistir</h1>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  Séries salvas para começar depois. Ao iniciar, elas vão para a página Séries.
+                </p>
+              </div>
+              <div className="relative sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar em Quero Assistir..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 pl-9 pr-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-500"
+                />
+              </div>
+            </div>
+
+            {loadingShows ? (
+              <div className="py-20 flex justify-center">
+                <Loader2 className="w-7 h-7 animate-spin text-violet-500" />
+              </div>
+            ) : shows.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-slate-300 dark:border-white/15 py-16 px-4 text-center">
+                <Bookmark className="w-10 h-10 mx-auto text-slate-400 mb-3" />
+                <p className="text-sm font-medium">Nenhuma série na lista Quero Assistir.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Adicione novas séries ou mova séries existentes usando o status &ldquo;Ainda Não Assisti&rdquo;.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                {shows.map((s) => (
+                  <div key={s.id} className="flex flex-col gap-2">
+                    <ShowCard
+                      show={s}
+                      titleLang={titleLang}
+                      onClick={(item) => setSelectedShowId(item.id)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleStartShow(s.id)}
+                      className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      Iniciar
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         ) : (
         <>
         {/* Stats bar */}
