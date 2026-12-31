@@ -99,6 +99,7 @@ if ($path === '/auth/api-token' && $method === 'GET') {
     $token = (string)($stmt->fetchColumn() ?: '');
     json_response([
         'has_token' => $token !== '',
+        'token' => $token,
         'preview' => $token !== '' ? substr($token, 0, 6) . '••••' . substr($token, -4) : '',
     ]);
 }

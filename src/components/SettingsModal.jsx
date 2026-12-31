@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Fingerprint, KeyRound, Loader2, Shield, Trash2, Users, X } from 'lucide-react';
+import { Copy, Eye, EyeOff, Fingerprint, KeyRound, Loader2, Shield, Trash2, Users, X } from 'lucide-react';
 import { apiFetch, isWebAuthnSupported, registerPasskey } from '../lib/api';
 
 export default function SettingsModal({ user, titleLang, onChangeTitleLang, onClose }) {
@@ -9,6 +9,7 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
   const [markingCompleted, setMarkingCompleted] = useState(false);
   const [apiTokenPreview, setApiTokenPreview] = useState('');
   const [generatedToken, setGeneratedToken] = useState('');
+  const [showToken, setShowToken] = useState(false);
 
   const [allowReg, setAllowReg] = useState(true);
   const [tmdbKey, setTmdbKey] = useState('');
@@ -26,6 +27,7 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
       setCredentials(credRes.credentials || []);
       const tokRes = await apiFetch('/auth/api-token');
       setApiTokenPreview(tokRes.preview || '');
+      setGeneratedToken(tokRes.token || '');
       if (isAdmin) {
         const s = await apiFetch('/admin/settings');
         setAllowReg(!!s.allow_registration);
@@ -73,6 +75,7 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
     try {
       const res = await apiFetch('/auth/api-token', { method: 'POST' });
       setGeneratedToken(res.token || '');
+      setShowToken(true);
       setApiTokenPreview(res.token ? `${res.token.slice(0, 6)}••••${res.token.slice(-4)}` : '');
       setMsg('Novo token gerado! Copie e cole na extensão do Chrome.');
     } catch (err) {
@@ -210,16 +213,41 @@ export default function SettingsModal({ user, titleLang, onChangeTitleLang, onCl
                   {apiTokenPreview ? `Atual: ${apiTokenPreview}` : 'Nenhum token gerado ainda.'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleGenerateToken}
-                className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shrink-0 transition"
-              >
-                {apiTokenPreview ? 'Gerar novo' : 'Gerar token'}
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {generatedToken && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowToken((v) => !v)}
+                      title={showToken ? 'Ocultar token' : 'Visualizar token'}
+                      className="p-2 rounded-xl border border-slate-200 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+                    >
+                      {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(generatedToken);
+                        setMsg('Token copiado!');
+                      }}
+                      title="Copiar token"
+                      className="p-2 rounded-xl border border-slate-200 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleGenerateToken}
+                  className="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shrink-0 transition"
+                >
+                  {apiTokenPreview ? 'Gerar novo' : 'Gerar token'}
+                </button>
+              </div>
             </div>
-            {generatedToken && (
-              <div className="p-3 rounded-xl border border-violet-500/30 bg-violet-500/10 text-xs break-all font-mono">
+            {generatedToken && showToken && (
+              <div className="p-3 rounded-xl border border-violet-500/30 bg-violet-500/10 text-xs break-all font-mono select-all">
                 {generatedToken}
               </div>
             )}
