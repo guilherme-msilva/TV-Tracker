@@ -18,7 +18,7 @@ Webapp moderno estilo **TV Time** para organizar suas séries de TV, acompanhar 
 - `public/` — PWA (`manifest.json`, `sw.js`, `icons/`, `.htaccess`)
 - `setup.sh` — Script automático de instalação para Ubuntu + Apache + PHP 8.1 + MySQL/MariaDB
 
-## Como instalar no Oracle Cloud (Ubuntu + Apache)
+## Como instalar no Ubuntu + Apache
 1. Envie a pasta `TV-Tracker` para o servidor (ex: via `scp` ou `git clone`).
 2. Execute:
    ```bash
