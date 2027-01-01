@@ -418,15 +418,41 @@ if (preg_match('#^/shows/(\d+)/sync$#', $path, $m) && $method === 'POST') {
     json_response(['ok' => true, 'show' => $updated]);
 }
 
-// POST /episodes/scrobble (used by the Chrome extension to auto-mark watched episodes)
-if ($path === '/episodes/scrobble' && $method === 'POST') {
-    $body = read_json_body();
+// POST or GET /episodes/scrobble (used by Chrome extension and VLC Lua extension)
+if ($path === '/episodes/scrobble' && ($method === 'POST' || $method === 'GET')) {
+    $isGet = ($method === 'GET');
+    $body = $isGet ? $_GET : read_json_body();
     $title = trim((string)($body['title'] ?? ''));
     $season = (int)($body['season'] ?? 0);
     $episode = (int)($body['episode'] ?? 0);
 
+    $renderResult = function (bool $ok, string $message, int $code = 200) use ($isGet): never {
+        if (!$isGet) {
+            if ($ok) {
+                json_response(['ok' => true, 'message' => $message], $code);
+            }
+            json_error($message, $code);
+        }
+        http_response_code($code);
+        header('Content-Type: text/html; charset=utf-8');
+        $color = $ok ? '#10b981' : '#f43f5e';
+        $icon = $ok ? '✅' : '⚠️';
+        $safeMsg = htmlspecialchars($message, ENT_QUOTES, 'UTF-8');
+        echo "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>TV Tracker</title></head>"
+            . "<body style='margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0b12;color:#f1f5f9;font-family:system-ui,sans-serif;padding:24px;text-align:center'>"
+            . "<div style='max-width:420px;border:1px solid rgba(255,255,255,.12);background:#141422;border-radius:24px;padding:32px'>"
+            . "<div style='font-size:40px;margin-bottom:12px'>{$icon}</div>"
+            . "<h1 style='font-size:20px;margin:0 0 8px;color:{$color}'>TV Tracker</h1>"
+            . "<p style='font-size:14px;color:#cbd5e1;margin:0 0 20px'>{$safeMsg}</p>"
+            . "<p style='font-size:12px;color:#64748b;margin:0'>Você já pode fechar esta aba.</p>"
+            . "</div>"
+            . ($ok ? "<script>setTimeout(()=>window.close(), 2500);</script>" : "")
+            . "</body></html>";
+        exit;
+    };
+
     if ($title === '' || $season <= 0 || $episode <= 0) {
-        json_error('Informe title, season e episode válidos.');
+        $renderResult(false, 'Informe title, season e episode válidos.', 400);
     }
 
     $like = '%' . $title . '%';
@@ -446,7 +472,7 @@ if ($path === '/episodes/scrobble' && $method === 'POST') {
     $stmt->execute([$user['id'], $title, $title, $title, $like, $like, $like]);
     $show = $stmt->fetch();
     if (!$show) {
-        json_error('Série não encontrada na sua lista: ' . $title, 404);
+        $renderResult(false, 'Série não encontrada na sua lista: ' . $title, 404);
     }
 
     $epStmt = $pdo->prepare(
@@ -455,13 +481,21 @@ if ($path === '/episodes/scrobble' && $method === 'POST') {
     $epStmt->execute([$show['id'], $season, $episode]);
     $ep = $epStmt->fetch();
     if (!$ep) {
-        json_error("Episódio T{$season}E{$episode} não encontrado em {$show['title']}.", 404);
+        $renderResult(false, "Episódio T{$season}E{$episode} não encontrado em {$show['title']}.", 404);
     }
 
     $pdo->prepare('INSERT IGNORE INTO user_episodes (user_id, episode_id) VALUES (?, ?)')
         ->execute([$user['id'], $ep['id']]);
     $pdo->prepare('UPDATE user_shows SET watch_status = "Assistindo" WHERE user_id = ? AND show_id = ? AND watch_status = "Ainda Não Assisti"')
         ->execute([$user['id'], $show['id']]);
+
+    if ($isGet) {
+        $epLabel = sprintf('%s — T%02dE%02d', $show['title'], $season, $episode);
+        if (!empty($ep['name'])) {
+            $epLabel .= ' (' . $ep['name'] . ')';
+        }
+        $renderResult(true, $epLabel . ' marcado como assistido!');
+    }
 
     json_response([
         'ok' => true,

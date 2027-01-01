@@ -136,17 +136,20 @@ function read_json_body(): array
 
 function current_user(): ?array
 {
-    // Support Bearer API token (used by the Chrome extension)
+    // Support Bearer API token header OR ?token= query param (Chrome extension / VLC Lua)
     $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    $token = '';
     if (preg_match('/^Bearer\s+(.+)$/i', trim($authHeader), $m)) {
         $token = trim($m[1]);
-        if ($token !== '') {
-            $stmt = db()->prepare('SELECT id, name, email, role, is_active, created_at FROM users WHERE api_token = ? AND is_active = 1');
-            $stmt->execute([$token]);
-            $user = $stmt->fetch();
-            if ($user) {
-                return $user;
-            }
+    } elseif (!empty($_GET['token'])) {
+        $token = trim((string)$_GET['token']);
+    }
+    if ($token !== '') {
+        $stmt = db()->prepare('SELECT id, name, email, role, is_active, created_at FROM users WHERE api_token = ? AND is_active = 1');
+        $stmt->execute([$token]);
+        $user = $stmt->fetch();
+        if ($user) {
+            return $user;
         }
     }
 
