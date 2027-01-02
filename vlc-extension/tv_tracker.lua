@@ -9,15 +9,17 @@ local API_TOKEN  = "COLE_SEU_TOKEN_AQUI"
 
 local dlg = nil
 local info_label = nil
+local last_item = nil
+local scrobbled = {}
 
 function descriptor()
     return {
         title = "TV Tracker",
-        version = "1.0",
+        version = "1.1",
         author = "TV Tracker",
         shortdesc = "Marcar episódio no TV Tracker",
-        description = "Extrai série, temporada e episódio do arquivo atual e abre a URL de confirmação no navegador.",
-        capabilities = {}
+        description = "Extrai série, temporada e episódio do arquivo atual e abre a URL de confirmação no navegador (manual ou automático ao terminar).",
+        capabilities = { "input-listener" }
     }
 end
 
@@ -71,14 +73,11 @@ local function open_url(url)
     end
 end
 
-local function scrobble_now()
-    local parsed, raw = parse_current_item()
-    if not parsed then
-        if info_label then
-            info_label:set_text("Não consegui detectar T/E em: " .. (raw or "nenhum arquivo"))
-        end
-        return
-    end
+local function scrobble_item(parsed)
+    if not parsed then return end
+    local key = parsed.title:lower() .. "|" .. parsed.season .. "|" .. parsed.episode
+    if scrobbled[key] then return end
+    scrobbled[key] = true
 
     local url = string.format(
         "%s/api/episodes/scrobble?token=%s&title=%s&season=%d&episode=%d",
@@ -94,16 +93,49 @@ local function scrobble_now()
     end
 end
 
-function activate()
-    dlg = vlc.dialog("TV Tracker")
+local function scrobble_now()
     local parsed, raw = parse_current_item()
-    local initial = parsed
-        and string.format("Detectado: %s — T%02dE%02d", parsed.title, parsed.season, parsed.episode)
+    if not parsed then
+        if info_label then
+            info_label:set_text("Não consegui detectar T/E em: " .. (raw or "nenhum arquivo"))
+        end
+        return
+    end
+    scrobble_item(parsed)
+end
+
+function input_changed()
+    -- When the previous episode ends (or switches to the next file), auto-scrobble it
+    local current = parse_current_item()
+    if last_item then
+        local same = current
+            and current.title == last_item.title
+            and current.season == last_item.season
+            and current.episode == last_item.episode
+        if not same then
+            scrobble_item(last_item)
+        end
+    end
+    last_item = current
+    if info_label and current then
+        info_label:set_text(string.format("Assistindo: %s — T%02dE%02d", current.title, current.season, current.episode))
+    end
+end
+
+function activate()
+    last_item = parse_current_item()
+    dlg = vlc.dialog("TV Tracker")
+    local raw = nil
+    if not last_item then
+        _, raw = parse_current_item()
+    end
+    local initial = last_item
+        and string.format("Assistindo: %s — T%02dE%02d (auto ao terminar)", last_item.title, last_item.season, last_item.episode)
         or ("Arquivo: " .. (raw or "nenhum vídeo tocando"))
 
     info_label = dlg:add_label(initial, 1, 1, 2, 1)
-    dlg:add_button("Marcar como assistido", scrobble_now, 1, 2, 1, 1)
-    dlg:add_button("Fechar", function() vlc.deactivate() end, 2, 2, 1, 1)
+    dlg:add_button("Marcar agora", scrobble_now, 1, 2, 1, 1)
+    dlg:add_button("Desativar", function() vlc.deactivate() end, 2, 2, 1, 1)
 end
 
 function deactivate()
